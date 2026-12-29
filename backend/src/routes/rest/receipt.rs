@@ -2,6 +2,8 @@ use crate::database::DatabasePool;
 use crate::database::transaction::{TransactionFilter, objectify_transations, query_transaction};
 use crate::models::izettle_transaction::IZettlePostTransaction;
 use crate::util::status_json::StatusJson as SJ;
+use chrono::{DateTime, Utc};
+use chrono_tz::Europe::Stockholm;
 use diesel::prelude::*;
 use rocket::http::Status;
 use rocket::response::content::RawHtml;
@@ -13,6 +15,12 @@ use strecklistan_api::inventory::{InventoryItem, InventoryItemId};
 use strecklistan_api::transaction::TransactionId;
 
 const RECEIPT_TEMPLATE_NAME: &str = "receipt";
+
+fn format_receipt_date(time: DateTime<Utc>) -> String {
+    time.with_timezone(&Stockholm)
+        .format("%Y-%m-%d %H:%M:%S %Z")
+        .to_string()
+}
 
 #[derive(Debug, Serialize)]
 struct ReceiptTemplateData {
@@ -115,7 +123,7 @@ pub async fn get_receipt(
     }
 
     let data = ReceiptTemplateData {
-        date: transaction.time.format("%Y-%m-%d %H:%M:%S").to_string(),
+        date: format_receipt_date(transaction.time),
         products: receipt_items,
         total: transaction.amount.as_f64(),
         transaction_id,
@@ -123,4 +131,21 @@ pub async fn get_receipt(
     };
 
     Ok(RawHtml(Template::render(RECEIPT_TEMPLATE_NAME, &data)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_receipt_date;
+
+    #[test]
+    fn receipt_uses_swedish_winter_time() {
+        let time = "2025-12-06T15:08:00Z".parse().unwrap();
+        assert_eq!(format_receipt_date(time), "2025-12-06 16:08:00 CET");
+    }
+
+    #[test]
+    fn receipt_uses_the_local_date_after_midnight_in_summer() {
+        let time = "2025-06-30T22:30:00Z".parse().unwrap();
+        assert_eq!(format_receipt_date(time), "2025-07-01 00:30:00 CEST");
+    }
 }
