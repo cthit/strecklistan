@@ -15,6 +15,7 @@ diesel_migrations.workspace = true
 diesel-derive-enum.workspace = true
 itertools.workspace = true
 chrono = { workspace = true, features = ["serde"] }
+chrono-tz = "0.10"
 
 rocket = { version = "0.5.1", features = ["json"] }
 rocket_dyn_templates = { version = "0.1.0-rc.1", features = ["handlebars"] }
